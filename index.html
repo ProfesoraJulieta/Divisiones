@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pizarra de División (5to Básico)</title>
+    <!-- Carga de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Configuración de Fuentes -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f7f7;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        /* Estilos personalizados para la representación visual de la división (Galera) */
+        .division-galera {
+            display: flex;
+            align-items: flex-start;
+            font-size: 3rem;
+            font-weight: 700;
+            color: #1f2937; /* Gray-800 */
+        }
+        .divisor-input, .quotient-input, .remainder-input {
+            width: 100px;
+            text-align: center;
+            padding: 0.5rem;
+            border-radius: 0.5rem;
+            border: 2px solid #ccc;
+            font-size: 1.5rem;
+            transition: border-color 0.3s;
+        }
+        .input-label {
+            font-size: 0.875rem; /* sm */
+            font-weight: 600;
+            color: #4b5563;
+        }
+        /* Estilo para simular la línea de la "casita" (galera) */
+        .galera-box {
+            position: relative;
+            padding-left: 10px;
+            line-height: 1; /* Para alinear verticalmente el texto */
+        }
+        .galera-box::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            border-top: 4px solid #1f2937;
+            border-radius: 4px 4px 0 0;
+        }
+        .galera-box::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 100%;
+            border-left: 4px solid #1f2937;
+            border-radius: 4px 0 0 4px;
+        }
+        /* Estilos para el área de pistas (usamos un font monoespacio para alinear el diagrama) */
+        #hint-content {
+            white-space: pre; /* Mantiene espacios y saltos de línea para el diagrama */
+            text-align: left;
+            font-family: monospace;
+            font-size: 1.0rem;
+            line-height: 1.2;
+            color: #374151; /* Gray-700 */
+        }
+    </style>
+</head>
+<body>
+
+<div id="app" class="bg-white p-8 md:p-12 rounded-xl shadow-2xl w-full max-w-lg mx-4">
+    <h1 class="text-3xl font-bold text-center text-indigo-700 mb-6 border-b-2 pb-2">
+        Pizarra de División (5to Básico)
+    </h1>
+    <p class="text-center text-gray-600 mb-8">
+        Visualiza el problema y encuentra el cociente y el resto.
+    </p>
+
+    <!-- Área del Problema de División (Visualización Galera) -->
+    <div id="problem-area" class="flex justify-center mb-8 p-6 bg-indigo-50 rounded-lg border-2 border-indigo-200">
+        <div class="division-galera">
+            <!-- Divisor -->
+            <span id="divisor-display" class="pt-1 pr-2">0</span>
+            <!-- Dividendo con la "Galera" -->
+            <div class="galera-box">
+                <span id="dividend-display">0</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Área de Respuesta del Estudiante -->
+    <div class="flex justify-around items-center space-x-4 mb-6">
+        <div class="flex flex-col items-center">
+            <label for="quotient-input" class="input-label mb-1">Cociente (C)</label>
+            <input type="number" id="quotient-input" placeholder="Cociente" class="quotient-input focus:border-indigo-500" />
+        </div>
+        <div class="flex flex-col items-center">
+            <label for="remainder-input" class="input-label mb-1">Resto (R)</label>
+            <input type="number" id="remainder-input" placeholder="Resto" class="remainder-input focus:border-indigo-500" />
+        </div>
+    </div>
+
+    <!-- Área de Pista y Feedback -->
+    <div class="flex flex-col">
+        <!-- Mensajes de Feedback -->
+        <div id="feedback" class="text-center p-3 rounded-lg font-semibold mb-4 min-h-[40px]">
+            <!-- Los mensajes aparecerán aquí -->
+        </div>
+
+        <!-- Área de Pista (Oculta por defecto) -->
+        <div id="hint-area" class="hidden p-4 bg-gray-100 rounded-lg border border-gray-300 mb-6">
+            <h3 class="font-bold text-gray-700 mb-2">Diagrama de la División Larga:</h3>
+            <pre id="hint-content" class="text-gray-800"></pre>
+        </div>
+    </div>
+
+    <!-- Botones de Control -->
+    <div class="flex flex-col sm:flex-row justify-center space-y-3 sm:space-y-0 sm:space-x-4">
+        <button id="check-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-6 rounded-lg shadow-lg transition duration-200 focus:outline-none focus:ring-4 focus:ring-indigo-300">
+            Comprobar Respuesta
+        </button>
+        <button id="hint-btn" class="bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-3 px-6 rounded-lg shadow-lg transition duration-200 focus:outline-none focus:ring-4 focus:ring-yellow-300">
+            Pista (Diagrama)
+        </button>
+        <button id="new-btn" class="bg-gray-400 hover:bg-gray-500 text-white font-bold py-3 px-6 rounded-lg shadow-lg transition duration-200 focus:outline-none focus:ring-4 focus:ring-gray-300">
+            Nuevo Problema
+        </button>
+    </div>
+</div>
+
+<script type="module">
+    // Importaciones de Firebase (requeridas por la plataforma, aunque la lógica principal es local)
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // Variables globales (se proporcionan en el entorno Canvas)
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+    const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+    let app;
+    let db;
+    let auth;
+    let userId = 'anonymous'; // Valor por defecto
+
+    // Variables para el problema de división
+    let currentDividend = 0;
+    let currentDivisor = 0;
+    let correctQuotient = 0;
+    let correctRemainder = 0;
+
+    // Referencias a elementos del DOM
+    const dividendDisplay = document.getElementById('dividend-display');
+    const divisorDisplay = document.getElementById('divisor-display');
+    const quotientInput = document.getElementById('quotient-input');
+    const remainderInput = document.getElementById('remainder-input');
+    const checkBtn = document.getElementById('check-btn');
+    const newBtn = document.getElementById('new-btn');
+    const hintBtn = document.getElementById('hint-btn');
+    const feedbackDiv = document.getElementById('feedback');
+    const hintArea = document.getElementById('hint-area');
+    const hintContent = document.getElementById('hint-content');
+
+    /**
+     * Inicializa Firebase y autentica al usuario.
+     */
+    async function initializeFirebase() {
+        if (!firebaseConfig) {
+            console.warn("Advertencia: firebaseConfig no está disponible. Las funciones de base de datos no estarán activas.");
+            return;
+        }
+        try {
+            app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+            setLogLevel('debug'); // Para ver logs en la consola
+
+            // Autenticación
+            if (initialAuthToken) {
+                await signInWithCustomToken(auth, initialAuthToken);
+            } else {
+                await signInAnonymously(auth);
+            }
+
+            userId = auth.currentUser?.uid || 'anonymous';
+            console.log("Firebase inicializado. ID de usuario:", userId);
+        } catch (error) {
+            console.error("Error al inicializar Firebase o autenticar:", error);
+        }
+    }
+
+    /**
+     * Genera un nuevo problema de división adecuado para 5to básico.
+     * Dividendo (100 a 999), Divisor (2 a 9).
+     */
+    function generateNewProblem() {
+        // Genera un divisor entre 2 y 9
+        let divisor = Math.floor(Math.random() * 8) + 2;
+        // Genera un dividendo entre 100 y 999
+        let dividend = Math.floor(Math.random() * 900) + 100;
+
+        // Aseguramos que el cociente sea de al menos dos dígitos (>= 10)
+        while (Math.floor(dividend / divisor) < 10) {
+            dividend = Math.floor(Math.random() * 900) + 100;
+        }
+
+        // Calcular el resultado correcto
+        let quotient = Math.floor(dividend / divisor);
+        let remainder = dividend % divisor;
+
+        // Almacenar el problema actual
+        currentDividend = dividend;
+        currentDivisor = divisor;
+        correctQuotient = quotient;
+        correctRemainder = remainder;
+
+        // Actualizar la interfaz
+        dividendDisplay.textContent = currentDividend;
+        divisorDisplay.textContent = currentDivisor;
+        quotientInput.value = '';
+        remainderInput.value = '';
+        
+        // Reiniciar feedback y pista
+        feedbackDiv.textContent = '';
+        feedbackDiv.className = 'text-center p-3 rounded-lg font-semibold mb-4 min-h-[40px]';
+        hintArea.classList.add('hidden');
+        hintContent.textContent = '';
+
+        quotientInput.focus();
+        // console.log(`Nuevo problema: ${currentDividend} ÷ ${currentDivisor}. C: ${correctQuotient}, R: ${correctRemainder}`);
+    }
+
+    /**
+     * Comprueba la respuesta del estudiante.
+     */
+    function checkAnswer() {
+        const studentQuotient = parseInt(quotientInput.value);
+        const studentRemainder = parseInt(remainderInput.value);
+
+        // Validaciones básicas de entrada
+        if (quotientInput.value === '' || remainderInput.value === '' || isNaN(studentQuotient) || isNaN(studentRemainder)) {
+            displayFeedback("Por favor, ingresa un número válido en el cociente y el resto.", 'bg-yellow-100 text-yellow-800');
+            return;
+        }
+
+        // 1. Verificar si el resto es menor que el divisor (Propiedad fundamental)
+        if (studentRemainder >= currentDivisor) {
+            displayFeedback(`¡Cuidado! El resto (${studentRemainder}) debe ser menor que el divisor (${currentDivisor}). Vuelve a intentarlo.`, 'bg-red-100 text-red-800');
+            return;
+        }
+
+        // 2. Verificar la fórmula: Dividendo = Cociente * Divisor + Resto
+        const checkCalculation = (studentQuotient * currentDivisor) + studentRemainder;
+
+        if (checkCalculation === currentDividend && studentQuotient === correctQuotient && studentRemainder === correctRemainder) {
+            displayFeedback(`🎉 ¡Excelente! ${currentDividend} ÷ ${currentDivisor} = ${correctQuotient} y Resto ${correctRemainder}. ¡Respuesta correcta!`, 'bg-green-100 text-green-800');
+            
+            // Deshabilitar botón de comprobar y enfocar el de nuevo problema
+            checkBtn.disabled = true;
+            quotientInput.disabled = true;
+            remainderInput.disabled = true;
+            newBtn.focus();
+        } else if (checkCalculation === currentDividend) {
+             // Esto sucede si el cálculo es matemáticamente correcto, pero el cociente no es el mayor posible (el resto no es el menor).
+            displayFeedback("Tu cálculo es correcto, pero el resto no es el mínimo posible. ¡Sigue dividiendo!", 'bg-orange-100 text-orange-800');
+        } else {
+            displayFeedback(`Respuesta incorrecta. Tu cálculo: ${studentQuotient} * ${currentDivisor} + ${studentRemainder} = ${checkCalculation}. El dividendo debe ser ${currentDividend}. Intenta de nuevo.`, 'bg-red-100 text-red-800');
+        }
+    }
+
+    /**
+     * Muestra el paso a paso de la división larga en formato de diagrama de texto.
+     */
+    function showHint() {
+        // Toggle de la visibilidad del área de pista
+        if (hintArea.classList.contains('hidden')) {
+            hintArea.classList.remove('hidden');
+        } else {
+            hintArea.classList.add('hidden');
+            return;
+        }
+
+        const D = currentDividend;
+        const d = currentDivisor;
+        let hintText = '';
+
+        // Variables para el diagrama
+        const dividendStr = String(D);
+        const dividendLen = dividendStr.length;
+        const divisorStr = String(d);
+        const divisorLen = divisorStr.length;
+        const quotientStr = String(correctQuotient);
+        const quotientLen = quotientStr.length;
+
+        let currentRemainder = D;
+        let partialDividend = 0;
+        let currentQuotientIndex = 0;
+        let totalOffset = divisorLen + 1; // Espacio inicial para el divisor y el '|'
+
+        // 1. Línea del Cociente (arriba de la galera)
+        let firstLine = ' '.repeat(totalOffset + 1); // Espacios antes del cociente
+        firstLine += quotientStr.split('').join(' '); // Espaciamos los dígitos
+        
+        // 2. Línea de la Galera
+        let secondLine = ' '.repeat(divisorLen) + '|';
+        secondLine += ' '.repeat(quotientLen) + ' '; // Espacio para el cociente
+        secondLine += '-'.repeat(dividendLen + 2); // Línea sobre el dividendo
+
+        // 3. Línea del Divisor y Dividendo
+        let thirdLine = divisorStr + ' |' + dividendStr;
+        
+        hintText += firstLine + '\n';
+        hintText += secondLine + '\n';
+        hintText += thirdLine + '\n';
+        
+        let currentOffset = 0;
+
+        for (let i = 0; i < dividendLen; i++) {
+            const currentDigit = parseInt(dividendStr[i]);
+            
+            // 1. Bajar dígito y formar dividendo parcial
+            if (i === 0) {
+                partialDividend = currentDigit;
+            } else {
+                currentRemainder = currentRemainder % (Math.pow(10, dividendLen - i));
+                partialDividend = (currentRemainder * 10) + currentDigit;
+            }
+
+            // Solo operamos si el dividendo parcial es lo suficientemente grande (o es el primer paso)
+            if (partialDividend >= d || i > 0) {
+                const q = parseInt(quotientStr[currentQuotientIndex]);
+                const p = q * d; 
+                const productStr = String(p);
+                const subtractionResult = partialDividend - p;
+
+                // Si es la primera iteración, calculamos el offset basado en los primeros dígitos tomados
+                if (currentQuotientIndex === 0) {
+                    currentOffset = totalOffset + (dividendStr.substring(0, i + 1).length - productStr.length) + 1;
+                } else {
+                    // Para pasos subsiguientes, el offset se basa en la posición del dígito actual
+                    currentOffset = totalOffset + i - productStr.length + 1; 
+                }
+                
+                // Alineación del producto (multiplicación)
+                const productLine = ' '.repeat(currentOffset) + '-' + productStr;
+
+                // Línea de separación (subrayado)
+                const separationLine = ' '.repeat(currentOffset) + '-'.repeat(productStr.length + 1);
+                
+                // Si el resto no es cero, se muestra el resultado de la resta para la siguiente etapa
+                const resultLine = ' '.repeat(currentOffset + 1 + productStr.length - String(subtractionResult).length) + subtractionResult;
+
+                hintText += productLine + '\n';
+                hintText += separationLine + '\n';
+                
+                // Actualizar el dividendo parcial para el siguiente paso (solo si hay más dígitos)
+                if (i < dividendLen - 1) {
+                    // Mostrar el resultado de la resta (nuevo resto parcial)
+                    hintText += resultLine + '\n';
+                } else {
+                    // En el último paso, mostrar el resto final
+                    hintText += resultLine + '  <-- Resto Final\n';
+                }
+
+                currentQuotientIndex++;
+                partialDividend = subtractionResult; 
+            }
+        }
+        
+        hintContent.textContent = hintText;
+        displayFeedback("¡Revisa el diagrama de la división larga para entender cada paso!", 'bg-blue-100 text-blue-800');
+    }
+
+    /**
+     * Muestra un mensaje de feedback con un estilo específico.
+     * @param {string} message - El mensaje a mostrar.
+     * @param {string} className - Las clases de Tailwind para el estilo.
+     */
+    function displayFeedback(message, className) {
+        feedbackDiv.textContent = message;
+        feedbackDiv.className = `text-center p-3 rounded-lg font-semibold mb-4 min-h-[40px] ${className}`;
+    }
+
+    /**
+     * Configuración inicial y listeners de eventos.
+     */
+    function setupApp() {
+        // Inicializar Firebase (necesario para el entorno, aunque no se use para guardar notas)
+        initializeFirebase();
+        
+        // Cargar el primer problema
+        generateNewProblem();
+
+        // Listeners de botones
+        newBtn.addEventListener('click', () => {
+            checkBtn.disabled = false;
+            quotientInput.disabled = false;
+            remainderInput.disabled = false;
+            generateNewProblem();
+        });
+        
+        checkBtn.addEventListener('click', checkAnswer);
+        hintBtn.addEventListener('click', showHint);
+
+        // Permitir comprobar con la tecla Enter en los campos de entrada
+        quotientInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && !checkBtn.disabled) {
+                checkAnswer();
+            }
+        });
+        remainderInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && !checkBtn.disabled) {
+                checkAnswer();
+            }
+        });
+    }
+
+    // Iniciar la aplicación cuando la ventana cargue
+    window.onload = setupApp;
+
+</script>
+</body>
+</html>
